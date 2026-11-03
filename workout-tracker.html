@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workout Tracker</title>
+<style>
+  :root{
+    --bg:#f3f2ee;
+    --card:#ffffff;
+    --text:#33312d;
+    --text-muted:#83807a;
+    --border:#e3e0d9;
+    --accent:#5c6f63;
+    --accent-soft:#e7ebe6;
+    --accent-dark:#465548;
+    --danger:#a35c52;
+    --shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    min-height:100vh;
+  }
+  header{
+    padding:28px 20px 16px;
+    text-align:center;
+  }
+  header h1{
+    margin:0 0 4px;
+    font-size:1.5rem;
+    font-weight:600;
+    letter-spacing:-0.01em;
+  }
+  header p{
+    margin:0;
+    color:var(--text-muted);
+    font-size:0.9rem;
+  }
+  .container{
+    max-width:900px;
+    margin:0 auto;
+    padding:0 20px 60px;
+  }
+  .btn{
+    font-family:inherit;
+    font-size:0.88rem;
+    font-weight:600;
+    border:1px solid var(--border);
+    background:var(--card);
+    color:var(--text);
+    padding:9px 16px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:background .15s, border-color .15s;
+  }
+  .btn:hover{ background:var(--accent-soft); }
+  .btn-primary{
+    background:var(--accent);
+    color:#fff;
+    border-color:var(--accent);
+  }
+  .btn-primary:hover{ background:var(--accent-dark); }
+  .btn-danger{
+    background:var(--danger);
+    border-color:var(--danger);
+    color:#fff;
+  }
+  .btn-danger:hover{ opacity:0.9; }
+  .btn-small{
+    padding:7px 11px;
+    font-size:0.8rem;
+  }
+  .btn-text{
+    border:none;
+    background:none;
+    color:var(--text-muted);
+    padding:6px 8px;
+  }
+  .btn-text:hover{ color:var(--text); background:none; }
+
+  .section-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin:32px 0 12px;
+  }
+  .section-header .section-title{ margin:0; }
+  .section-header:first-child{ margin-top:16px; }
+
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(220px,1fr));
+    gap:14px;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:16px;
+    box-shadow:var(--shadow);
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .card-top{
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .icon-wrap{
+    width:46px;
+    height:46px;
+    flex:none;
+    border-radius:10px;
+    background:var(--accent-soft);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:var(--accent-dark);
+  }
+  .icon-wrap svg{ width:26px; height:26px; }
+  .card-title{
+    font-weight:600;
+    font-size:0.98rem;
+    line-height:1.25;
+  }
+  .card-range{
+    color:var(--text-muted);
+    font-size:0.82rem;
+    margin-top:1px;
+  }
+  .card-last{
+    font-size:0.78rem;
+    color:var(--accent-dark);
+    background:var(--accent-soft);
+    border-radius:6px;
+    padding:5px 8px;
+    display:none;
+  }
+  .card-last.show{ display:block; }
+  .card-actions{
+    margin-top:auto;
+    display:flex;
+    gap:8px;
+  }
+  .card-actions .btn{ flex:1; }
+
+  /* Modal */
+  .overlay{
+    position:fixed; inset:0;
+    background:rgba(30,28,25,0.35);
+    display:flex; align-items:center; justify-content:center;
+    padding:20px;
+    z-index:50;
+    overflow-y:auto;
+  }
+  .hidden{ display:none !important; }
+  .modal{
+    background:var(--card);
+    border-radius:16px;
+    width:100%;
+    max-width:400px;
+    padding:22px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.15);
+    margin:auto;
+  }
+  .modal-wide{ max-width:500px; }
+  .modal h2{
+    margin:0 0 4px;
+    font-size:1.15rem;
+  }
+  .modal .sub{
+    color:var(--text-muted);
+    font-size:0.85rem;
+    margin:0 0 18px;
+  }
+  .field{ margin-bottom:16px; }
+  .field label{
+    display:block;
+    font-size:0.82rem;
+    font-weight:600;
+    margin-bottom:6px;
+    color:var(--text-muted);
+  }
+  .seg{
+    display:flex;
+    gap:8px;
+  }
+  .seg button{
+    flex:1;
+    padding:10px 6px;
+    border-radius:9px;
+    border:1px solid var(--border);
+    background:var(--bg);
+    color:var(--text);
+    font-family:inherit;
+    font-size:0.9rem;
+    font-weight:600;
+    cursor:pointer;
+  }
+  .seg button.selected{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+  }
+  .field input[type=text], .field input[type=number], .field select{
+    width:100%;
+    padding:10px 11px;
+    border-radius:9px;
+    border:1px solid var(--border);
+    background:var(--bg);
+    color:var(--text);
+    font-family:inherit;
+    font-size:0.92rem;
+  }
+  .two-col{ display:flex; gap:10px; }
+  .two-col .field{ flex:1; }
+  .icon-picker{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+  }
+  .icon-picker button{
+    border:1px solid var(--border);
+    background:var(--bg);
+    border-radius:9px;
+    padding:8px 0;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--text-muted);
+  }
+  .icon-picker button svg{ width:20px; height:20px; }
+  .icon-picker button.selected{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+    color:var(--accent-dark);
+  }
+  .modal-actions{
+    display:flex;
+    gap:10px;
+    margin-top:20px;
+  }
+  .modal-actions .btn{ flex:1; }
+
+  .section-title{
+    font-size:0.75rem;
+    font-weight:600;
+    margin:34px 0 10px;
+    color:var(--text-muted);
+    text-transform:uppercase;
+    letter-spacing:.04em;
+  }
+  .history{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .history-item{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:10px 14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:0.85rem;
+  }
+  .history-item .h-main{ font-weight:600; }
+  .history-item .h-meta{ color:var(--text-muted); }
+  .history-empty, .training-empty{
+    color:var(--text-muted);
+    font-size:0.85rem;
+    padding:10px 2px;
+  }
+  .toast{
+    position:fixed;
+    bottom:24px; left:50%;
+    transform:translateX(-50%);
+    background:var(--accent-dark);
+    color:#fff;
+    padding:11px 20px;
+    border-radius:10px;
+    font-size:0.88rem;
+    box-shadow:var(--shadow);
+    z-index:100;
+    transition:opacity .25s;
+  }
+  .card-delete{
+    background:none;
+    border:none;
+    color:var(--text-muted);
+    cursor:pointer;
+    font-size:0.75rem;
+    align-self:flex-start;
+    padding:0;
+  }
+  .card-delete:hover{ color:var(--danger); }
+
+  /* Training builder */
+  .tb-items{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    max-height:170px;
+    overflow-y:auto;
+    margin-bottom:12px;
+  }
+  .tb-item-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 10px;
+    font-size:0.82rem;
+    gap:8px;
+  }
+  .tb-item-row .tb-item-main{ font-weight:600; }
+  .tb-item-row .tb-item-meta{ color:var(--text-muted); }
+  .tb-item-row button{
+    background:none;
+    border:none;
+    color:var(--text-muted);
+    cursor:pointer;
+    font-size:0.95rem;
+    flex:none;
+  }
+  .tb-item-row button:hover{ color:var(--danger); }
+  .tb-add-box{
+    background:var(--bg);
+    border:1px dashed var(--border);
+    border-radius:10px;
+    padding:12px;
+    margin-bottom:6px;
+  }
+  .tb-add-box .field{ margin-bottom:10px; }
+  .tb-add-box .field:last-child{ margin-bottom:0; }
+
+  /* Training cards */
+  .training-meta{
+    color:var(--text-muted);
+    font-size:0.82rem;
+  }
+  .training-actions{
+    display:flex;
+    gap:8px;
+    margin-top:auto;
+  }
+  .training-actions .btn{ flex:1; }
+
+  /* Player */
+  .player-modal{
+    text-align:center;
+    max-width:360px;
+  }
+  .player-phase{
+    font-size:0.78rem;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--text-muted);
+    font-weight:700;
+    margin-bottom:8px;
+  }
+  .player-icon{
+    width:64px; height:64px;
+    margin:0 auto 12px;
+    background:var(--accent-soft);
+    border-radius:16px;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--accent-dark);
+  }
+  .player-icon svg{ width:36px; height:36px; }
+  .player-exercise{
+    font-size:1.2rem;
+    font-weight:700;
+    margin-bottom:4px;
+  }
+  .player-target{
+    color:var(--text-muted);
+    font-size:0.9rem;
+    margin-bottom:16px;
+  }
+  .player-time{
+    font-size:3.2rem;
+    font-weight:700;
+    margin-bottom:8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .player-time.rest{ color:var(--accent-dark); }
+  .player-progress{
+    color:var(--text-muted);
+    font-size:0.82rem;
+    margin-bottom:20px;
+  }
+  .player-controls{
+    display:flex;
+    gap:8px;
+  }
+  .player-controls .btn{ flex:1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Workout Tracker</h1>
+  <p>Log exercises or run a full training with a timer</p>
+</header>
+
+<div class="container">
+  <div class="section-header">
+    <span class="section-title">Exercises</span>
+    <button class="btn btn-primary" id="openAddBtn">+ Add exercise</button>
+  </div>
+  <div class="grid" id="exerciseGrid"></div>
+
+  <div class="section-header">
+    <span class="section-title">Trainings</span>
+    <button class="btn btn-primary" id="openTrainingBuilderBtn">+ New training</button>
+  </div>
+  <div class="grid" id="trainingGrid"></div>
+
+  <div class="section-title">Recent activity</div>
+  <div class="history" id="historyList"></div>
+</div>
+
+<!-- Log Modal -->
+<div class="overlay hidden" id="logOverlay">
+  <div class="modal">
+    <h2 id="logModalTitle">Exercise</h2>
+    <p class="sub" id="logModalSub"></p>
+
+    <div class="field">
+      <label>Rounds</label>
+      <div class="seg" id="roundsSeg">
+        <button data-val="1">1</button>
+        <button data-val="2">2</button>
+        <button data-val="3">3</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Strength level</label>
+      <div class="seg" id="levelSeg"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="logCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="logSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Exercise Modal -->
+<div class="overlay hidden" id="addOverlay">
+  <div class="modal">
+    <h2 id="exModalTitle">Add exercise</h2>
+    <p class="sub">Define a name, unit and range</p>
+
+    <div class="field">
+      <label>Name</label>
+      <input type="text" id="newName" placeholder="e.g. Lunges">
+    </div>
+
+    <div class="field">
+      <label>Unit</label>
+      <div class="seg" id="unitSeg">
+        <button data-val="secs">seconds</button>
+        <button data-val="reps">times</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="field">
+        <label>Minimum</label>
+        <input type="number" id="newLow" min="0" placeholder="10">
+      </div>
+      <div class="field">
+        <label>Maximum</label>
+        <input type="number" id="newHigh" min="0" placeholder="20">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Icon</label>
+      <div class="icon-picker" id="iconPicker"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="addCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="addSaveBtn">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Training Builder Modal -->
+<div class="overlay hidden" id="trainingBuilderOverlay">
+  <div class="modal modal-wide">
+    <h2 id="tbTitle">New training</h2>
+    <p class="sub">Add exercises with a strength level and duration</p>
+
+    <div class="field">
+      <label>Training name</label>
+      <input type="text" id="tbName" placeholder="e.g. Morning circuit">
+    </div>
+
+    <div class="field">
+      <label>Pause between exercises (secs)</label>
+      <input type="number" id="tbRest" min="0" value="10">
+    </div>
+
+    <div class="field">
+      <label>Exercises in this training</label>
+      <div class="tb-items" id="tbItems"></div>
+    </div>
+
+    <div class="tb-add-box">
+      <div class="field">
+        <label>Exercise</label>
+        <select id="tbExerciseSelect"></select>
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label>Strength level</label>
+          <div class="seg" id="tbLevelSeg"></div>
+        </div>
+        <div class="field">
+          <label>Duration (secs)</label>
+          <input type="number" id="tbDuration" min="1">
+        </div>
+      </div>
+      <button class="btn" id="tbAddItemBtn">+ Add to training</button>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn" id="tbCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="tbSaveBtn">Save training</button>
+    </div>
+  </div>
+</div>
+
+<!-- Player Modal -->
+<div class="overlay hidden" id="playerOverlay">
+  <div class="modal player-modal">
+    <div class="player-phase" id="playerPhase">Work</div>
+    <div class="player-icon" id="playerIcon"></div>
+    <div class="player-exercise" id="playerExerciseName"></div>
+    <div class="player-target" id="playerTarget"></div>
+    <div class="player-time" id="playerTime">0</div>
+    <div class="player-progress" id="playerProgress"></div>
+    <div class="player-controls" id="playerControls">
+      <button class="btn" id="playerPauseBtn">Pause</button>
+      <button class="btn" id="playerSkipBtn">Skip</button>
+      <button class="btn btn-danger" id="playerStopBtn">Stop</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+/* ---------- Icons (simple line-art SVGs, muted single-color) ---------- */
+const ICONS = {
+  plank: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="16" r="3.2"/><path d="M12 19 L34 30"/><path d="M14 22 L14 34"/><path d="M34 30 L40 36"/><path d="M34 30 L30 38"/></svg>`,
+  hipHingeChair: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8 L6 42 M6 27 L17 27 L17 42"/><circle cx="38" cy="15" r="3.2"/><path d="M34 18 L23 23"/><path d="M34 18 L33 30"/><path d="M23 23 L30 32 L29 42"/></svg>`,
+  pushup: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="17" r="3.2"/><path d="M11 20 L34 30"/><path d="M15 22 L10 34"/><path d="M34 30 L40 22"/><path d="M34 30 L38 38"/></svg>`,
+  horseStance: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="8" r="3.2"/><path d="M24 11 L24 24"/><path d="M24 24 L14 42"/><path d="M24 24 L34 42"/><path d="M24 15 L12 22"/><path d="M24 15 L36 22"/></svg>`,
+  dumbbellHinge: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="9" r="3.2"/><path d="M14 12 L11 24"/><path d="M11 24 L18 18"/><path d="M11 24 L8 38"/><path d="M11 24 L15 40"/><rect x="26" y="24" width="4" height="10"/><rect x="24" y="21" width="2.5" height="16"/><rect x="31.5" y="21" width="2.5" height="16"/></svg>`,
+  row: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="8" r="3.2"/><path d="M24 11 L24 26"/><path d="M24 26 L16 40"/><path d="M24 26 L32 40"/><path d="M24 16 L12 12"/><path d="M12 12 L8 8 M12 12 L8 16"/></svg>`,
+  step: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 40 L18 40 L18 30 L30 30 L30 20 L42 20"/><circle cx="34" cy="12" r="3.2"/><path d="M34 15 L30 22"/><path d="M34 20 L40 26"/></svg>`,
+  dumbbell: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="20" width="8" height="8" rx="1"/><rect x="6" y="16" width="6" height="16" rx="1.5"/><rect x="36" y="16" width="6" height="16" rx="1.5"/><path d="M12 24 L20 24 M28 24 L36 24"/></svg>`,
+  timer: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="26" r="14"/><path d="M24 26 L24 17 M24 26 L30 30"/><path d="M18 6 L30 6"/><path d="M24 6 L24 12"/></svg>`,
+  figureStand: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="9" r="3.5"/><path d="M24 13 L24 28"/><path d="M24 18 L14 24 M24 18 L34 24"/><path d="M24 28 L16 42 M24 28 L32 42"/></svg>`,
+  figureRun: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="26" cy="8" r="3.2"/><path d="M24 12 L20 24"/><path d="M20 24 L30 18 M20 24 L10 20"/><path d="M20 24 L28 40 M20 24 L10 34"/></svg>`,
+  heart: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 40 C10 30 6 21 12 15 C17 10 24 13 24 19 C24 13 31 10 36 15 C42 21 38 30 24 40 Z"/></svg>`,
+  flex: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 34 L8 24 C8 18 14 16 18 20 L26 20 C32 20 32 28 26 28 L20 28"/><path d="M26 20 C30 14 38 16 38 24 C38 30 32 34 26 34 L14 34"/></svg>`,
+  arrowUp: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M24 40 L24 10 M14 20 L24 10 L34 20"/></svg>`,
+  star: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M24 6 L29 19 L43 19 L32 28 L36 42 L24 33 L12 42 L16 28 L5 19 L19 19 Z"/></svg>`,
+  box: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16 L24 8 L40 16 L24 24 Z"/><path d="M8 16 L8 32 L24 40 L24 24"/><path d="M40 16 L40 32 L24 40"/></svg>`
+};
+const CUSTOM_ICON_CHOICES = ['dumbbell','timer','figureStand','figureRun','heart','flex','arrowUp','star','box','plank'];
+
+function iconSvg(key){
+  return ICONS[key] || ICONS.figureStand;
+}
+
+/* ---------- Data ---------- */
+const DEFAULT_EXERCISES = [
+  { id:'plank', name:'Plank', unit:'secs', low:30, high:60, icon:'plank', builtin:true },
+  { id:'chair-hip-hinge', name:'Chair assisted hip hinge', unit:'reps', low:10, high:20, icon:'hipHingeChair', builtin:true },
+  { id:'pushups', name:'Push-ups', unit:'reps', low:10, high:20, icon:'pushup', builtin:true },
+  { id:'horse-stance', name:'Horse stance', unit:'secs', low:30, high:60, icon:'horseStance', builtin:true },
+  { id:'dumbbell-hip-hinge', name:'Dumbbell hip hinge', unit:'reps', low:10, high:20, icon:'dumbbellHinge', builtin:true },
+  { id:'row', name:'Row', unit:'reps', low:10, high:20, icon:'row', builtin:true },
+  { id:'step', name:'Step', unit:'secs', low:30, high:60, icon:'step', builtin:true }
+];
+
+const STORE_KEY_EXERCISES = 'workout_exercises_v1';
+const STORE_KEY_CUSTOM_LEGACY = 'workout_custom_exercises_v1';
+const STORE_KEY_LOGS = 'workout_logs_v1';
+const STORE_KEY_TRAININGS = 'workout_trainings_v1';
+
+/* Safe storage: falls back to memory if the browser blocks localStorage
+   (e.g. when the file is opened in a sandboxed preview from email/Drive). */
+const memStore = {};
+let storageOk = true;
+const store = {
+  get(key){
+    try{ return window.localStorage.getItem(key); }
+    catch(e){ storageOk = false; return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null; }
+  },
+  set(key, value){
+    try{ window.localStorage.setItem(key, value); }
+    catch(e){ storageOk = false; memStore[key] = value; }
+  }
+};
+
+function loadExercises(){
+  const stored = store.get(STORE_KEY_EXERCISES);
+  if(stored){
+    try{ return JSON.parse(stored); }catch(e){ /* fall through */ }
+  }
+  let legacyCustoms = [];
+  try{ legacyCustoms = JSON.parse(store.get(STORE_KEY_CUSTOM_LEGACY)) || []; }catch(e){}
+  const initial = [...DEFAULT_EXERCISES.map(e => ({...e})), ...legacyCustoms];
+  store.set(STORE_KEY_EXERCISES, JSON.stringify(initial));
+  return initial;
+}
+function saveExercises(list){
+  store.set(STORE_KEY_EXERCISES, JSON.stringify(list));
+}
+function loadLogs(){
+  try{ return JSON.parse(store.get(STORE_KEY_LOGS)) || []; }catch(e){ return []; }
+}
+function saveLogs(list){
+  store.set(STORE_KEY_LOGS, JSON.stringify(list));
+}
+function loadTrainings(){
+  try{ return JSON.parse(store.get(STORE_KEY_TRAININGS)) || []; }catch(e){ return []; }
+}
+function saveTrainings(list){
+  store.set(STORE_KEY_TRAININGS, JSON.stringify(list));
+}
+
+let exercises = loadExercises();
+let logs = loadLogs();
+let trainings = loadTrainings();
+
+function unitLabel(unit){ return unit === 'secs' ? 'secs' : 'times'; }
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------- Exercise grid ---------- */
+const grid = document.getElementById('exerciseGrid');
+const historyList = document.getElementById('historyList');
+const trainingGrid = document.getElementById('trainingGrid');
+
+function lastLogFor(exId){
+  for(let i = logs.length - 1; i >= 0; i--){
+    if(logs[i].exerciseId === exId) return logs[i];
+  }
+  return null;
+}
+
+function renderGrid(){
+  grid.innerHTML = '';
+  exercises.forEach(ex => {
+    const last = lastLogFor(ex.id);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="icon-wrap">${iconSvg(ex.icon)}</div>
+        <div>
+          <div class="card-title">${escapeHtml(ex.name)}</div>
+          <div class="card-range">${ex.low}-${ex.high} ${unitLabel(ex.unit)}</div>
+        </div>
+      </div>
+      <div class="card-last ${last ? 'show' : ''}">${last ? `Last: ${last.rounds} round${last.rounds>1?'s':''} @ ${last.value} ${unitLabel(ex.unit)}` : ''}</div>
+      <div class="card-actions">
+        <button class="btn btn-primary log-btn">Log</button>
+        <button class="btn edit-btn">Edit</button>
+      </div>
+      ${!ex.builtin ? '<button class="card-delete" data-id="'+ex.id+'">Remove exercise</button>' : ''}
+    `;
+    card.querySelector('.log-btn').addEventListener('click', () => openLogModal(ex));
+    card.querySelector('.edit-btn').addEventListener('click', () => openExerciseModal(ex));
+    const delBtn = card.querySelector('.card-delete');
+    if(delBtn){
+      delBtn.addEventListener('click', () => removeExercise(ex.id));
+    }
+    grid.appendChild(card);
+  });
+}
+
+function removeExercise(id){
+  const ex = exercises.find(e => e.id === id);
+  if(ex && ex.builtin) return;
+  if(!confirm('Remove this exercise?')) return;
+  exercises = exercises.filter(e => e.id !== id);
+  saveExercises(exercises);
+  renderGrid();
+}
+
+function renderHistory(){
+  historyList.innerHTML = '';
+  const recent = [...logs].reverse().slice(0, 12);
+  if(recent.length === 0){
+    historyList.innerHTML = '<div class="history-empty">No sessions logged yet.</div>';
+    return;
+  }
+  recent.forEach(entry => {
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    const d = new Date(entry.timestamp);
+    const dateStr = d.toLocaleDateString(undefined,{month:'short', day:'numeric'}) + ' ' + d.toLocaleTimeString(undefined,{hour:'numeric', minute:'2-digit'});
+    item.innerHTML = `
+      <span class="h-main">${escapeHtml(entry.exerciseName)}</span>
+      <span class="h-meta">${entry.rounds} round${entry.rounds>1?'s':''} · ${entry.value} ${entry.unitLabel} · ${dateStr}</span>
+    `;
+    historyList.appendChild(item);
+  });
+}
+
+/* ---------- Log modal ---------- */
+const logOverlay = document.getElementById('logOverlay');
+const logModalTitle = document.getElementById('logModalTitle');
+const logModalSub = document.getElementById('logModalSub');
+const roundsSeg = document.getElementById('roundsSeg');
+const levelSeg = document.getElementById('levelSeg');
+
+let currentExercise = null;
+let selectedRounds = null;
+let selectedLevel = null; // 'low' | 'high'
+
+function openLogModal(ex){
+  currentExercise = ex;
+  selectedRounds = null;
+  selectedLevel = null;
+  logModalTitle.textContent = ex.name;
+  logModalSub.textContent = `Range: ${ex.low}-${ex.high} ${unitLabel(ex.unit)}`;
+
+  [...roundsSeg.children].forEach(b => b.classList.remove('selected'));
+
+  levelSeg.innerHTML = `
+    <button data-val="low">${ex.low} ${unitLabel(ex.unit)}</button>
+    <button data-val="high">${ex.high} ${unitLabel(ex.unit)}</button>
+  `;
+  [...levelSeg.children].forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedLevel = btn.dataset.val;
+      [...levelSeg.children].forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    });
+  });
+
+  logOverlay.classList.remove('hidden');
+}
+
+roundsSeg.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  selectedRounds = parseInt(btn.dataset.val, 10);
+  [...roundsSeg.children].forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+});
+
+document.getElementById('logCancelBtn').addEventListener('click', () => logOverlay.classList.add('hidden'));
+
+document.getElementById('logSaveBtn').addEventListener('click', () => {
+  if(!selectedRounds || !selectedLevel){
+    showToast('Pick rounds and strength level first');
+    return;
+  }
+  const value = selectedLevel === 'low' ? currentExercise.low : currentExercise.high;
+  logs.push({
+    exerciseId: currentExercise.id,
+    exerciseName: currentExercise.name,
+    rounds: selectedRounds,
+    level: selectedLevel,
+    value: value,
+    unitLabel: unitLabel(currentExercise.unit),
+    timestamp: Date.now()
+  });
+  saveLogs(logs);
+  logOverlay.classList.add('hidden');
+  renderGrid();
+  renderHistory();
+  showToast('Logged: ' + currentExercise.name);
+});
+
+/* ---------- Add / Edit exercise modal ---------- */
+const addOverlay = document.getElementById('addOverlay');
+const exModalTitle = document.getElementById('exModalTitle');
+const addSaveBtn = document.getElementById('addSaveBtn');
+const unitSeg = document.getElementById('unitSeg');
+const iconPicker = document.getElementById('iconPicker');
+
+let newUnit = 'reps';
+let newIcon = CUSTOM_ICON_CHOICES[0];
+let editingExerciseId = null;
+
+function buildIconPicker(){
+  iconPicker.innerHTML = '';
+  CUSTOM_ICON_CHOICES.forEach(key => {
+    const btn = document.createElement('button');
+    btn.innerHTML = iconSvg(key);
+    btn.dataset.val = key;
+    btn.type = 'button';
+    if(key === newIcon) btn.classList.add('selected');
+    btn.addEventListener('click', () => {
+      newIcon = key;
+      [...iconPicker.children].forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    });
+    iconPicker.appendChild(btn);
+  });
+}
+
+unitSeg.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  newUnit = btn.dataset.val;
+  [...unitSeg.children].forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+});
+
+function openExerciseModal(ex){
+  editingExerciseId = ex ? ex.id : null;
+  document.getElementById('newName').value = ex ? ex.name : '';
+  document.getElementById('newLow').value = ex ? ex.low : '';
+  document.getElementById('newHigh').value = ex ? ex.high : '';
+  newUnit = ex ? ex.unit : 'reps';
+  newIcon = ex ? ex.icon : CUSTOM_ICON_CHOICES[0];
+
+  [...unitSeg.children].forEach(b => b.classList.remove('selected'));
+  const unitIdx = newUnit === 'secs' ? 0 : 1;
+  unitSeg.children[unitIdx].classList.add('selected');
+
+  buildIconPicker();
+
+  exModalTitle.textContent = ex ? 'Change exercise' : 'Add exercise';
+  addSaveBtn.textContent = ex ? 'Save changes' : 'Add';
+
+  addOverlay.classList.remove('hidden');
+}
+
+document.getElementById('openAddBtn').addEventListener('click', () => openExerciseModal(null));
+document.getElementById('addCancelBtn').addEventListener('click', () => addOverlay.classList.add('hidden'));
+
+addSaveBtn.addEventListener('click', () => {
+  const name = document.getElementById('newName').value.trim();
+  const low = parseInt(document.getElementById('newLow').value, 10);
+  const high = parseInt(document.getElementById('newHigh').value, 10);
+
+  if(!name){ showToast('Enter a name'); return; }
+  if(isNaN(low) || isNaN(high) || low <= 0 || high <= 0){ showToast('Enter valid numbers'); return; }
+  if(low >= high){ showToast('Minimum must be less than maximum'); return; }
+
+  if(editingExerciseId){
+    const ex = exercises.find(e => e.id === editingExerciseId);
+    if(ex){
+      ex.name = name;
+      ex.unit = newUnit;
+      ex.low = low;
+      ex.high = high;
+      ex.icon = newIcon;
+    }
+    saveExercises(exercises);
+    addOverlay.classList.add('hidden');
+    renderGrid();
+    showToast('Updated: ' + name);
+  } else {
+    const id = 'custom-' + Date.now();
+    const newEx = { id, name, unit:newUnit, low, high, icon:newIcon, builtin:false };
+    exercises.push(newEx);
+    saveExercises(exercises);
+    addOverlay.classList.add('hidden');
+    renderGrid();
+    showToast('Added: ' + name);
+  }
+});
+
+/* ---------- Training builder ---------- */
+const trainingBuilderOverlay = document.getElementById('trainingBuilderOverlay');
+const tbTitle = document.getElementById('tbTitle');
+const tbName = document.getElementById('tbName');
+const tbRest = document.getElementById('tbRest');
+const tbItemsEl = document.getElementById('tbItems');
+const tbExerciseSelect = document.getElementById('tbExerciseSelect');
+const tbLevelSeg = document.getElementById('tbLevelSeg');
+const tbDuration = document.getElementById('tbDuration');
+const tbSaveBtn = document.getElementById('tbSaveBtn');
+
+let tbBuildItems = [];
+let tbSelectedLevel = 'low';
+let editingTrainingId = null;
+
+function populateExerciseSelect(){
+  tbExerciseSelect.innerHTML = '';
+  exercises.forEach(ex => {
+    const opt = document.createElement('option');
+    opt.value = ex.id;
+    opt.textContent = ex.name;
+    tbExerciseSelect.appendChild(opt);
+  });
+}
+
+function currentTbExercise(){
+  return exercises.find(e => e.id === tbExerciseSelect.value);
+}
+
+function updateTbLevelOptions(){
+  const ex = currentTbExercise();
+  if(!ex) return;
+  tbSelectedLevel = 'low';
+  tbLevelSeg.innerHTML = `
+    <button type="button" data-val="low" class="selected">${ex.low} ${unitLabel(ex.unit)}</button>
+    <button type="button" data-val="high">${ex.high} ${unitLabel(ex.unit)}</button>
+  `;
+  [...tbLevelSeg.children].forEach(btn => {
+    btn.addEventListener('click', () => {
+      tbSelectedLevel = btn.dataset.val;
+      [...tbLevelSeg.children].forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      tbDuration.value = defaultDurationFor(ex, tbSelectedLevel);
+    });
+  });
+  tbDuration.value = defaultDurationFor(ex, tbSelectedLevel);
+}
+
+function defaultDurationFor(ex, level){
+  if(ex.unit === 'secs') return level === 'low' ? ex.low : ex.high;
+  return 30;
+}
+
+tbExerciseSelect.addEventListener('change', updateTbLevelOptions);
+
+function renderTbItems(){
+  tbItemsEl.innerHTML = '';
+  if(tbBuildItems.length === 0){
+    tbItemsEl.innerHTML = '<div class="training-empty">No exercises added yet.</div>';
+    return;
+  }
+  tbBuildItems.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'tb-item-row';
+    row.innerHTML = `
+      <span><span class="tb-item-main">${idx+1}. ${escapeHtml(item.exerciseName)}</span>
+      <span class="tb-item-meta"> — aim ${item.levelValue} ${unitLabel(item.unit)}, ${item.duration}s</span></span>
+      <button type="button" data-idx="${idx}" title="Remove">✕</button>
+    `;
+    row.querySelector('button').addEventListener('click', () => {
+      tbBuildItems.splice(idx, 1);
+      renderTbItems();
+    });
+    tbItemsEl.appendChild(row);
+  });
+}
+
+function openTrainingBuilder(training){
+  populateExerciseSelect();
+  if(exercises.length === 0){
+    showToast('Add an exercise first');
+    return;
+  }
+  if(training){
+    editingTrainingId = training.id;
+    tbBuildItems = training.items.map(i => ({...i}));
+    tbName.value = training.name;
+    tbRest.value = (training.rest !== undefined) ? training.rest : 10;
+    tbTitle.textContent = 'Edit training';
+    tbSaveBtn.textContent = 'Save changes';
+  } else {
+    editingTrainingId = null;
+    tbBuildItems = [];
+    tbName.value = '';
+    tbRest.value = 10;
+    tbTitle.textContent = 'New training';
+    tbSaveBtn.textContent = 'Save training';
+  }
+  tbExerciseSelect.selectedIndex = 0;
+  updateTbLevelOptions();
+  renderTbItems();
+  trainingBuilderOverlay.classList.remove('hidden');
+}
+
+document.getElementById('openTrainingBuilderBtn').addEventListener('click', () => openTrainingBuilder(null));
+document.getElementById('tbCancelBtn').addEventListener('click', () => trainingBuilderOverlay.classList.add('hidden'));
+
+document.getElementById('tbAddItemBtn').addEventListener('click', () => {
+  const ex = currentTbExercise();
+  if(!ex) return;
+  const duration = parseInt(tbDuration.value, 10);
+  if(isNaN(duration) || duration <= 0){ showToast('Enter a valid duration'); return; }
+  const levelValue = tbSelectedLevel === 'low' ? ex.low : ex.high;
+  tbBuildItems.push({
+    exerciseId: ex.id,
+    exerciseName: ex.name,
+    unit: ex.unit,
+    icon: ex.icon,
+    level: tbSelectedLevel,
+    levelValue: levelValue,
+    duration: duration
+  });
+  renderTbItems();
+});
+
+tbSaveBtn.addEventListener('click', () => {
+  const name = tbName.value.trim();
+  if(!name){ showToast('Give the training a name'); return; }
+  if(tbBuildItems.length === 0){ showToast('Add at least one exercise'); return; }
+  const rest = parseInt(tbRest.value, 10);
+  if(isNaN(rest) || rest < 0){ showToast('Enter a valid pause time'); return; }
+
+  if(editingTrainingId){
+    const t = trainings.find(x => x.id === editingTrainingId);
+    if(t){
+      t.name = name;
+      t.rest = rest;
+      t.items = tbBuildItems.map(i => ({...i}));
+    }
+    showToast('Training updated: ' + name);
+  } else {
+    trainings.push({ id: 'training-' + Date.now(), name, rest, items: tbBuildItems.map(i => ({...i})) });
+    showToast('Training saved: ' + name);
+  }
+  saveTrainings(trainings);
+  trainingBuilderOverlay.classList.add('hidden');
+  renderTrainingGrid();
+});
+
+/* ---------- Training cards ---------- */
+function totalTrainingSeconds(training){
+  const work = training.items.reduce((sum, i) => sum + i.duration, 0);
+  const restSecs = (training.rest !== undefined) ? training.rest : 10;
+  const rest = Math.max(0, training.items.length - 1) * restSecs;
+  return work + rest;
+}
+function formatMinSec(totalSeconds){
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+function renderTrainingGrid(){
+  trainingGrid.innerHTML = '';
+  if(trainings.length === 0){
+    trainingGrid.innerHTML = '<div class="training-empty">No trainings saved yet.</div>';
+    return;
+  }
+  trainings.forEach(training => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="card-title">${escapeHtml(training.name)}</div>
+      <div class="training-meta">${training.items.length} exercise${training.items.length>1?'s':''} · ~${formatMinSec(totalTrainingSeconds(training))}</div>
+      <div class="training-actions">
+        <button class="btn btn-primary start-btn">Start</button>
+        <button class="btn edit-btn">Edit</button>
+        <button class="btn btn-small delete-btn">Delete</button>
+      </div>
+    `;
+    card.querySelector('.start-btn').addEventListener('click', () => startTraining(training));
+    card.querySelector('.edit-btn').addEventListener('click', () => openTrainingBuilder(training));
+    card.querySelector('.delete-btn').addEventListener('click', () => {
+      if(!confirm('Delete this training?')) return;
+      trainings = trainings.filter(t => t.id !== training.id);
+      saveTrainings(trainings);
+      renderTrainingGrid();
+    });
+    trainingGrid.appendChild(card);
+  });
+}
+
+/* ---------- Sound ---------- */
+function ensureAudio(){
+  if(!window._audioCtx){
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return null;
+    window._audioCtx = new Ctx();
+  }
+  if(window._audioCtx.state === 'suspended'){
+    window._audioCtx.resume();
+  }
+  return window._audioCtx;
+}
+function playBeep(freq, duration){
+  freq = freq || 720;
+  duration = duration || 180;
+  const ctx = ensureAudio();
+  if(!ctx) return;
+  try{
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration/1000);
+    osc.stop(ctx.currentTime + duration/1000 + 0.03);
+  }catch(e){ /* ignore */ }
+}
+function playCompletionSound(){
+  playBeep(660, 160);
+  setTimeout(() => playBeep(880, 220), 200);
+}
+
+/* ---------- Player ---------- */
+const playerOverlay = document.getElementById('playerOverlay');
+const playerPhase = document.getElementById('playerPhase');
+const playerIcon = document.getElementById('playerIcon');
+const playerExerciseName = document.getElementById('playerExerciseName');
+const playerTarget = document.getElementById('playerTarget');
+const playerTime = document.getElementById('playerTime');
+const playerProgress = document.getElementById('playerProgress');
+const playerControls = document.getElementById('playerControls');
+const playerPauseBtn = document.getElementById('playerPauseBtn');
+
+const REST_SECONDS = 10;
+
+let player = {
+  training: null,
+  index: 0,
+  phase: 'work', // 'work' | 'rest' | 'done'
+  remaining: 0,
+  timerId: null,
+  paused: false
+};
+
+function startTraining(training){
+  if(!training.items.length) return;
+  ensureAudio();
+  player.training = training;
+  player.index = 0;
+  player.phase = 'work';
+  player.remaining = training.items[0].duration;
+  player.paused = false;
+  playerControls.classList.remove('hidden');
+  playerPauseBtn.textContent = 'Pause';
+  playerOverlay.classList.remove('hidden');
+  renderPlayer();
+  clearInterval(player.timerId);
+  player.timerId = setInterval(tickPlayer, 1000);
+}
+
+function tickPlayer(){
+  if(player.paused || player.phase === 'done') return;
+  player.remaining--;
+  if(player.remaining <= 0){
+    handlePhaseEnd();
+  } else {
+    renderPlayer();
+  }
+}
+
+function logTrainingSegment(item){
+  logs.push({
+    exerciseId: item.exerciseId,
+    exerciseName: item.exerciseName,
+    rounds: 1,
+    level: item.level,
+    value: item.levelValue,
+    unitLabel: unitLabel(item.unit),
+    timestamp: Date.now()
+  });
+  saveLogs(logs);
+}
+
+function handlePhaseEnd(){
+  const items = player.training.items;
+  if(player.phase === 'work'){
+    logTrainingSegment(items[player.index]);
+    playBeep();
+    if(player.index >= items.length - 1){
+      clearInterval(player.timerId);
+      player.phase = 'done';
+      renderPlayer();
+      renderHistory();
+      setTimeout(playCompletionSound, 150);
+      return;
+    }
+    const restSecs = (player.training.rest !== undefined) ? player.training.rest : REST_SECONDS;
+    if(restSecs > 0){
+      player.phase = 'rest';
+      player.remaining = restSecs;
+    } else {
+      player.index++;
+      player.phase = 'work';
+      player.remaining = items[player.index].duration;
+    }
+  } else if(player.phase === 'rest'){
+    player.index++;
+    player.phase = 'work';
+    player.remaining = items[player.index].duration;
+    playBeep();
+  }
+  renderPlayer();
+}
+
+function renderPlayer(){
+  const items = player.training.items;
+
+  if(player.phase === 'done'){
+    playerPhase.textContent = 'Done';
+    playerIcon.innerHTML = iconSvg('star');
+    playerExerciseName.textContent = 'Training complete';
+    playerTarget.textContent = player.training.name;
+    playerTime.textContent = '✓';
+    playerTime.classList.remove('rest');
+    playerProgress.textContent = `${items.length} of ${items.length} exercises done`;
+    playerControls.innerHTML = '<button class="btn btn-primary" id="playerCloseBtn" style="flex:1">Close</button>';
+    document.getElementById('playerCloseBtn').addEventListener('click', () => {
+      playerOverlay.classList.add('hidden');
+      renderGrid();
+    });
+    return;
+  }
+
+  const item = items[player.index];
+  if(player.phase === 'work'){
+    playerPhase.textContent = 'Work';
+    playerIcon.innerHTML = iconSvg(item.icon);
+    playerExerciseName.textContent = item.exerciseName;
+    playerTarget.textContent = `Aim for ${item.levelValue} ${unitLabel(item.unit)}`;
+    playerTime.classList.remove('rest');
+  } else {
+    playerPhase.textContent = 'Rest';
+    playerIcon.innerHTML = iconSvg('timer');
+    const nextItem = items[player.index + 1];
+    playerExerciseName.textContent = 'Rest';
+    playerTarget.textContent = nextItem ? `Next: ${nextItem.exerciseName}` : '';
+    playerTime.classList.add('rest');
+  }
+  playerTime.textContent = player.remaining;
+  playerProgress.textContent = `Exercise ${player.index + 1} of ${items.length}`;
+}
+
+playerPauseBtn.addEventListener('click', () => {
+  player.paused = !player.paused;
+  playerPauseBtn.textContent = player.paused ? 'Resume' : 'Pause';
+});
+
+document.getElementById('playerSkipBtn').addEventListener('click', () => {
+  if(player.phase === 'done') return;
+  handlePhaseEnd();
+});
+
+document.getElementById('playerStopBtn').addEventListener('click', () => {
+  if(!confirm('Stop this training?')) return;
+  clearInterval(player.timerId);
+  playerOverlay.classList.add('hidden');
+  player.training = null;
+  renderGrid();
+  renderHistory();
+});
+
+/* ---------- Toast ---------- */
+let toastTimer = null;
+function showToast(msg){
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.remove('hidden');
+  toast.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.classList.add('hidden'), 250);
+  }, 1800);
+}
+
+/* ---------- Init ---------- */
+renderGrid();
+renderTrainingGrid();
+renderHistory();
+if(!storageOk){
+  showToast('Preview mode: changes won\'t be saved. Open the file in Chrome from Downloads.');
+}
+</script>
+</body>
+</html>
