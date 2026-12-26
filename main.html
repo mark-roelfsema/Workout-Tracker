@@ -433,9 +433,15 @@
       <label for="trainingName">Training name</label>
       <input type="text" id="trainingName" name="name" placeholder="e.g. Morning circuit" autocomplete="off">
     </div>
-    <div class="field">
-      <label for="trainingRest">Pause between exercises (secs)</label>
-      <input type="number" id="trainingRest" name="rest" min="0" inputmode="numeric">
+    <div class="two-col">
+      <div class="field">
+        <label for="trainingRounds">Rounds</label>
+        <select id="trainingRounds" name="rounds"></select>
+      </div>
+      <div class="field">
+        <label for="trainingRest">Pause between exercises (secs)</label>
+        <input type="number" id="trainingRest" name="rest" min="0" inputmode="numeric">
+      </div>
     </div>
     <p class="label">Exercises in this training</p>
     <ol class="items" id="trainingItems"></ol>
@@ -554,6 +560,8 @@ const KEYS = {
 };
 
 const DEFAULT_REST = 10;
+const MAX_ROUNDS = 10;
+const COUNTDOWN_SECONDS = 5;
 
 const DEFAULT_EXERCISES = [
   { id: 'plank', name: 'Plank', unit: 'secs', low: 30, high: 60, icon: 'plank', builtin: true },
@@ -647,9 +655,20 @@ function renderExercises() {
 
 const restOf = training => (training.rest === undefined ? DEFAULT_REST : training.rest);
 
+/* Trainings saved before rounds existed are done once. */
+const roundsOf = training => training.rounds || 1;
+
 function trainingSeconds(training) {
   const work = training.items.reduce((sum, item) => sum + item.duration, 0);
-  return work + Math.max(0, training.items.length - 1) * restOf(training);
+  const rounds = roundsOf(training);
+  return work * rounds + Math.max(0, training.items.length * rounds - 1) * restOf(training);
+}
+
+function trainingSummary(training) {
+  const parts = [plural(training.items.length, 'exercise')];
+  if (roundsOf(training) > 1) parts.push(plural(roundsOf(training), 'round'));
+  parts.push('~' + formatDuration(trainingSeconds(training)));
+  return parts.join(' · ');
 }
 
 function renderTrainings() {
@@ -661,8 +680,7 @@ function renderTrainings() {
     el('article', { className: 'card' },
       el('div', {},
         el('h3', {}, training.name),
-        el('p', { className: 'card-meta' },
-          `${plural(training.items.length, 'exercise')} · ~${formatDuration(trainingSeconds(training))}`)),
+        el('p', { className: 'card-meta' }, trainingSummary(training))),
       el('div', { className: 'btn-row' },
         button('Start', 'btn btn-primary', () => startTraining(training)),
         button('Edit', 'btn', () => openTraining(training)),
@@ -910,12 +928,15 @@ function openTraining(training) {
   $('trainingTitle').textContent = training ? 'Edit training' : 'New training';
   $('trainingSubmit').textContent = training ? 'Save changes' : 'Save training';
   $('trainingName').value = training ? training.name : '';
+  $('trainingRounds').value = training ? roundsOf(training) : 1;
   $('trainingRest').value = training ? restOf(training) : DEFAULT_REST;
   fill($('itemExercise'), ...state.exercises.map(ex => el('option', { value: ex.id }, ex.name)));
   showItemLevels();
   renderDraftItems();
   openForm($('trainingDialog'));
 }
+
+for (let n = 1; n <= MAX_ROUNDS; n++) $('trainingRounds').append(el('option', { value: n }, String(n)));
 
 $('itemExercise').addEventListener('change', showItemLevels);
 $('itemLevel').addEventListener('change', suggestDuration);
@@ -944,7 +965,7 @@ onSubmit($('trainingDialog'), data => {
   if (!draftItems.length) return 'Add at least one exercise';
   if (!(rest >= 0)) return 'Enter a valid pause time';
 
-  const values = { name, rest, items: draftItems };
+  const values = { name, rounds: Number(data.get('rounds')), rest, items: draftItems };
   const existing = state.trainings.find(training => training.id === editingTrainingId);
   if (existing) Object.assign(existing, values);
   else state.trainings.push(Object.assign({ id: 'training-' + Date.now() }, values));
@@ -1013,7 +1034,12 @@ const screenLock = {
    The countdown is measured against the clock, not by counting ticks, so it
    stays right when the browser slows timers down in the background. */
 
-let player = null; // { training, index, phase, endsAt, pausedMs, timer }
+/* step counts every exercise in every round, so with 2 exercises and 3 rounds
+   it runs from 0 to 5. logs holds this run's log entry for each exercise. */
+let player = null; // { training, step, phase, endsAt, pausedMs, shownSeconds, logs, timer }
+
+const itemAt = step => player.training.items[step % player.training.items.length];
+const roundAt = step => Math.floor(step / player.training.items.length) + 1;
 
 const remainingMs = () => (player.pausedMs === null ? player.endsAt - Date.now() : player.pausedMs);
 
@@ -1022,21 +1048,20 @@ function startTraining(training) {
   unlockAudio();
   screenLock.on();
   // Work on a copy, so nothing can change the training while it runs.
-  player = { training: copy(training), index: 0, phase: 'work', endsAt: 0, pausedMs: null };
+  player = { training: copy(training), step: 0, phase: 'work', endsAt: 0, pausedMs: null, shownSeconds: 0, logs: [] };
   player.timer = setInterval(tick, 200);
   beginPhase('work', 0);
   $('playerDialog').showModal();
 }
 
-function beginPhase(phase, index) {
-  const { items } = player.training;
-  const seconds = phase === 'work' ? items[index].duration : restOf(player.training);
+function beginPhase(phase, step) {
+  const seconds = phase === 'work' ? itemAt(step).duration : restOf(player.training);
   // Carry a late tick over into the next phase. After a long gap, such as a
   // locked phone, start fresh instead of racing through what was missed.
   const late = Date.now() - player.endsAt;
   const start = late >= 0 && late < 2000 ? player.endsAt : Date.now();
   player.phase = phase;
-  player.index = index;
+  player.step = step;
   player.endsAt = start + seconds * 1000;
   if (player.pausedMs !== null) player.pausedMs = seconds * 1000;
   renderPlayer();
@@ -1044,27 +1069,41 @@ function beginPhase(phase, index) {
 
 function tick() {
   if (player.pausedMs !== null) return;
-  if (remainingMs() <= 0) endPhase();
-  else renderTime();
+  if (remainingMs() <= 0) {
+    endPhase();
+    return;
+  }
+  const before = player.shownSeconds;
+  renderTime();
+  const now = player.shownSeconds;
+  if (player.phase === 'work' && now < before && now <= COUNTDOWN_SECONDS) beep();
+}
+
+/* Every exercise gets one log entry per training, which counts its rounds. */
+function logStep(step) {
+  const index = step % player.training.items.length;
+  const item = player.training.items[index];
+  const position = state.logs.indexOf(player.logs[index]);
+  const earlier = position >= 0 ? state.logs.splice(position, 1)[0].rounds : 0;
+  addLog({
+    exerciseId: item.exerciseId, exerciseName: item.exerciseName,
+    rounds: earlier + 1, level: item.level, value: item.levelValue, unit: item.unit,
+  });
+  player.logs[index] = state.logs[state.logs.length - 1];
 }
 
 /* Runs when the time is up and when Skip is tapped. Both log the exercise. */
 function endPhase() {
-  const { training, index, phase } = player;
+  const { training, step, phase } = player;
+  beep();
   if (phase === 'rest') {
-    beep();
-    beginPhase('work', index + 1);
+    beginPhase('work', step + 1);
     return;
   }
-  const item = training.items[index];
-  addLog({
-    exerciseId: item.exerciseId, exerciseName: item.exerciseName,
-    rounds: 1, level: item.level, value: item.levelValue, unit: item.unit,
-  });
-  beep();
-  if (index === training.items.length - 1) finishTraining();
-  else if (restOf(training) > 0) beginPhase('rest', index);
-  else beginPhase('work', index + 1);
+  logStep(step);
+  if (step === training.items.length * roundsOf(training) - 1) finishTraining();
+  else if (restOf(training) > 0) beginPhase('rest', step);
+  else beginPhase('work', step + 1);
 }
 
 function finishTraining() {
@@ -1094,16 +1133,21 @@ function setPaused(paused) {
 }
 
 function renderTime() {
-  $('playerTime').textContent = player.phase === 'done' ? '✓' : Math.ceil(remainingMs() / 1000);
+  player.shownSeconds = Math.ceil(remainingMs() / 1000);
+  $('playerTime').textContent = player.phase === 'done' ? '✓' : player.shownSeconds;
 }
 
 function renderPlayer() {
-  const { training, index, phase, pausedMs } = player;
-  const { items } = training;
-  const item = items[index];
+  const { training, step, phase, pausedMs } = player;
+  const count = training.items.length;
+  const rounds = roundsOf(training);
+  const round = roundAt(step);
+  const item = itemAt(step);
+  const next = itemAt(step + 1).exerciseName;
+  const nextRound = roundAt(step + 1) > round ? `round ${round + 1}, ` : '';
   const view = {
     work: () => ['Work', item.icon, item.exerciseName, `Aim for ${item.levelValue} ${unitLabel(item.unit)}`],
-    rest: () => ['Rest', 'timer', 'Rest', `Next: ${items[index + 1].exerciseName}`],
+    rest: () => ['Rest', 'timer', 'Rest', `Next: ${nextRound}${next}`],
     done: () => ['Done', 'star', 'Training complete', training.name],
   }[phase]();
 
@@ -1112,8 +1156,8 @@ function renderPlayer() {
   $('playerName').textContent = view[2];
   $('playerTarget').textContent = view[3];
   $('playerProgress').textContent = phase === 'done'
-    ? `${items.length} of ${items.length} exercises done`
-    : `Exercise ${index + 1} of ${items.length}`;
+    ? `${count} of ${count} exercises done` + (rounds > 1 ? `, ${rounds} rounds` : '')
+    : (rounds > 1 ? `Round ${round} of ${rounds} · ` : '') + `Exercise ${step % count + 1} of ${count}`;
   $('playerTime').classList.toggle('is-rest', phase === 'rest');
   $('playerPause').textContent = pausedMs === null ? 'Pause' : 'Resume';
   $('playerControls').hidden = phase === 'done';
