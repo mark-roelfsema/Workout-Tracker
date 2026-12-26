@@ -243,6 +243,9 @@
   .choice input:checked + span { border-color: var(--accent); background: var(--accent); color: #fff; }
   .choice input:focus-visible + span { outline: 2px solid var(--accent-dark); outline-offset: 2px; }
 
+  .check { display: flex; align-items: center; min-height: 40px; margin-bottom: 16px; font-size: .92rem; cursor: pointer; }
+  .check input { flex: none; width: 22px; height: 22px; margin: 0 10px 0 0; accent-color: var(--accent); }
+
   /* ---------- Training builder ---------- */
   .items {
     max-height: 190px;
@@ -413,6 +416,10 @@
         <input type="number" id="exerciseHigh" name="high" min="1" inputmode="numeric" placeholder="20">
       </div>
     </div>
+    <label class="check">
+      <input type="checkbox" id="exerciseTwoSides" name="twoSides">
+      <span>Two sides: do it twice, one side after the other</span>
+    </label>
     <fieldset class="field">
       <legend>Icon</legend>
       <div class="choices choices-icons" id="exerciseIcon"></div>
@@ -540,6 +547,8 @@ const button = (label, className, onclick) =>
   el('button', { type: 'button', className, onclick }, label);
 
 const unitLabel = unit => (unit === 'secs' ? 'secs' : 'times');
+const rangeText = ex => `${ex.low}-${ex.high} ${unitLabel(ex.unit)}` + (ex.twoSides ? ', two sides' : '');
+const sidesOf = item => (item.twoSides ? 2 : 1);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function formatDuration(totalSeconds) {
@@ -638,7 +647,7 @@ function renderExercises() {
         el('div', { className: 'icon-wrap' }, icon(ex.icon)),
         el('div', {},
           el('h3', {}, ex.name),
-          el('p', { className: 'card-meta' }, `${ex.low}-${ex.high} ${unitLabel(ex.unit)}`))));
+          el('p', { className: 'card-meta' }, rangeText(ex)))));
     if (last) {
       card.append(el('p', { className: 'card-last' },
         `Last: ${plural(last.rounds, 'round')} @ ${last.value} ${last.unitLabel}`));
@@ -659,7 +668,7 @@ const restOf = training => (training.rest === undefined ? DEFAULT_REST : trainin
 const roundsOf = training => training.rounds || 1;
 
 function trainingSeconds(training) {
-  const work = training.items.reduce((sum, item) => sum + item.duration, 0);
+  const work = training.items.reduce((sum, item) => sum + item.duration * sidesOf(item), 0);
   const rounds = roundsOf(training);
   return work * rounds + Math.max(0, training.items.length * rounds - 1) * restOf(training);
 }
@@ -812,7 +821,7 @@ let loggingExercise = null;
 function openLog(ex) {
   loggingExercise = ex;
   $('logTitle').textContent = ex.name;
-  $('logRange').textContent = `Range: ${ex.low}-${ex.high} ${unitLabel(ex.unit)}`;
+  $('logRange').textContent = `Range: ${rangeText(ex)}`;
   setChoices($('logRounds'), 'rounds', ['1', '2', '3'].map(n => ({ value: n, label: n })));
   setChoices($('logLevel'), 'level', levelOptions(ex));
   openForm($('logDialog'));
@@ -843,6 +852,7 @@ function openExercise(ex) {
   $('exerciseName').value = ex ? ex.name : '';
   $('exerciseLow').value = ex ? ex.low : '';
   $('exerciseHigh').value = ex ? ex.high : '';
+  $('exerciseTwoSides').checked = Boolean(ex && ex.twoSides);
   setChoices($('exerciseUnit'), 'unit',
     [{ value: 'secs', label: 'seconds' }, { value: 'reps', label: 'times' }], ex ? ex.unit : 'reps');
 
@@ -863,14 +873,26 @@ onSubmit($('exerciseDialog'), data => {
   if (!(low > 0 && high > 0)) return 'Enter valid numbers';
   if (low >= high) return 'Minimum must be less than maximum';
 
-  const values = { name, unit: data.get('unit'), low, high, icon: data.get('icon') };
+  const twoSides = data.get('twoSides') !== null;
+  const values = { name, unit: data.get('unit'), low, high, twoSides, icon: data.get('icon') };
   const existing = state.exercises.find(ex => ex.id === editingExerciseId);
   if (existing) Object.assign(existing, values);
   else state.exercises.push(Object.assign({ id: 'custom-' + Date.now() }, values, { builtin: false }));
   save('exercises');
   renderExercises();
+  if (existing) setSidesInTrainings(existing);
   toast((existing ? 'Updated: ' : 'Added: ') + name);
 });
+
+/* Trainings keep their own copy of an exercise. Doing it on two sides belongs
+   to the exercise itself, so that is passed on to trainings that use it. */
+function setSidesInTrainings({ id, twoSides }) {
+  state.trainings.forEach(training => training.items.forEach(item => {
+    if (item.exerciseId === id) item.twoSides = twoSides;
+  }));
+  save('trainings');
+  renderTrainings();
+}
 
 async function removeExercise({ id, name }) {
   if (!await askConfirm(`Remove ${name}?`, 'Remove')) return;
@@ -913,7 +935,7 @@ function renderDraftItems() {
     return el('li', {},
       el('span', {},
         el('strong', {}, `${index + 1}. ${item.exerciseName}`),
-        ` · aim ${item.levelValue} ${unitLabel(item.unit)}, ${item.duration}s`),
+        ` · aim ${item.levelValue} ${unitLabel(item.unit)}, ${item.twoSides ? '2 × ' : ''}${item.duration}s`),
       remove);
   }));
 }
@@ -952,7 +974,7 @@ $('addItem').addEventListener('click', () => {
   showError($('trainingDialog'), '');
   draftItems.push({
     exerciseId: ex.id, exerciseName: ex.name, unit: ex.unit, icon: ex.icon,
-    level, levelValue: ex[level], duration,
+    level, levelValue: ex[level], duration, twoSides: Boolean(ex.twoSides),
   });
   renderDraftItems();
   $('trainingItems').scrollTop = $('trainingItems').scrollHeight;
@@ -1034,12 +1056,19 @@ const screenLock = {
    The countdown is measured against the clock, not by counting ticks, so it
    stays right when the browser slows timers down in the background. */
 
-/* step counts every exercise in every round, so with 2 exercises and 3 rounds
-   it runs from 0 to 5. logs holds this run's log entry for each exercise. */
-let player = null; // { training, step, phase, endsAt, pausedMs, shownSeconds, logs, timer }
+/* steps is the whole training written out: every round, exercise and side.
+   logs holds this training's log entry for each exercise. */
+let player = null; // { training, steps, step, phase, endsAt, pausedMs, shownSeconds, logs, timer }
 
-const itemAt = step => player.training.items[step % player.training.items.length];
-const roundAt = step => Math.floor(step / player.training.items.length) + 1;
+function planSteps(training) {
+  const steps = [];
+  for (let round = 1; round <= roundsOf(training); round++) {
+    training.items.forEach((item, index) => {
+      for (let side = 1; side <= sidesOf(item); side++) steps.push({ item, index, round, side });
+    });
+  }
+  return steps;
+}
 
 const remainingMs = () => (player.pausedMs === null ? player.endsAt - Date.now() : player.pausedMs);
 
@@ -1048,14 +1077,17 @@ function startTraining(training) {
   unlockAudio();
   screenLock.on();
   // Work on a copy, so nothing can change the training while it runs.
-  player = { training: copy(training), step: 0, phase: 'work', endsAt: 0, pausedMs: null, shownSeconds: 0, logs: [] };
+  player = {
+    training: copy(training), steps: planSteps(copy(training)), step: 0,
+    phase: 'work', endsAt: 0, pausedMs: null, shownSeconds: 0, logs: [],
+  };
   player.timer = setInterval(tick, 200);
   beginPhase('work', 0);
   $('playerDialog').showModal();
 }
 
 function beginPhase(phase, step) {
-  const seconds = phase === 'work' ? itemAt(step).duration : restOf(player.training);
+  const seconds = phase === 'work' ? player.steps[step].item.duration : restOf(player.training);
   // Carry a late tick over into the next phase. After a long gap, such as a
   // locked phone, start fresh instead of racing through what was missed.
   const late = Date.now() - player.endsAt;
@@ -1080,9 +1112,7 @@ function tick() {
 }
 
 /* Every exercise gets one log entry per training, which counts its rounds. */
-function logStep(step) {
-  const index = step % player.training.items.length;
-  const item = player.training.items[index];
+function logExercise({ item, index }) {
   const position = state.logs.indexOf(player.logs[index]);
   const earlier = position >= 0 ? state.logs.splice(position, 1)[0].rounds : 0;
   addLog({
@@ -1094,16 +1124,24 @@ function logStep(step) {
 
 /* Runs when the time is up and when Skip is tapped. Both log the exercise. */
 function endPhase() {
-  const { training, step, phase } = player;
+  const { training, steps, step, phase } = player;
+  const current = steps[step];
+  const next = steps[step + 1];
   beep();
-  if (phase === 'rest') {
-    beginPhase('work', step + 1);
-    return;
+  if (phase === 'work') {
+    // The second side follows at once, and only then is the exercise done.
+    const otherSideNext = current.side < sidesOf(current.item);
+    if (!otherSideNext) logExercise(current);
+    if (!next) {
+      finishTraining();
+      return;
+    }
+    if (!otherSideNext && restOf(training) > 0) {
+      beginPhase('rest', step);
+      return;
+    }
   }
-  logStep(step);
-  if (step === training.items.length * roundsOf(training) - 1) finishTraining();
-  else if (restOf(training) > 0) beginPhase('rest', step);
-  else beginPhase('work', step + 1);
+  beginPhase('work', step + 1);
 }
 
 function finishTraining() {
@@ -1138,16 +1176,15 @@ function renderTime() {
 }
 
 function renderPlayer() {
-  const { training, step, phase, pausedMs } = player;
+  const { training, steps, step, phase, pausedMs } = player;
+  const { item, index, round, side } = steps[step];
+  const next = steps[step + 1];
   const count = training.items.length;
   const rounds = roundsOf(training);
-  const round = roundAt(step);
-  const item = itemAt(step);
-  const next = itemAt(step + 1).exerciseName;
-  const nextRound = roundAt(step + 1) > round ? `round ${round + 1}, ` : '';
+  const sideText = item.twoSides ? ` (side ${side} of 2)` : '';
   const view = {
-    work: () => ['Work', item.icon, item.exerciseName, `Aim for ${item.levelValue} ${unitLabel(item.unit)}`],
-    rest: () => ['Rest', 'timer', 'Rest', `Next: ${nextRound}${next}`],
+    work: () => ['Work', item.icon, item.exerciseName + sideText, `Aim for ${item.levelValue} ${unitLabel(item.unit)}`],
+    rest: () => ['Rest', 'timer', 'Rest', `Next: ${next.round > round ? `round ${next.round}, ` : ''}${next.item.exerciseName}`],
     done: () => ['Done', 'star', 'Training complete', training.name],
   }[phase]();
 
@@ -1157,7 +1194,7 @@ function renderPlayer() {
   $('playerTarget').textContent = view[3];
   $('playerProgress').textContent = phase === 'done'
     ? `${count} of ${count} exercises done` + (rounds > 1 ? `, ${rounds} rounds` : '')
-    : (rounds > 1 ? `Round ${round} of ${rounds} · ` : '') + `Exercise ${step % count + 1} of ${count}`;
+    : (rounds > 1 ? `Round ${round} of ${rounds} · ` : '') + `Exercise ${index + 1} of ${count}`;
   $('playerTime').classList.toggle('is-rest', phase === 'rest');
   $('playerPause').textContent = pausedMs === null ? 'Pause' : 'Resume';
   $('playerControls').hidden = phase === 'done';
