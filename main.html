@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#f3f2ee">
 <title>Workout Tracker</title>
 <style>
+  /* Must also work in Chromium 56, the browser on 2018 Samsung TVs. It has no
+     grid and no gap in flex rows, so spacing here is done with margins. */
   :root {
     --bg: #f3f2ee;
     --card: #ffffff;
@@ -79,7 +81,8 @@
   .btn-primary:hover { background: var(--accent-dark); }
   .btn-danger { border-color: var(--danger); background: var(--danger); color: #fff; }
   .btn-danger:hover { background: #8c4c43; }
-  .btn-row { display: flex; gap: 8px; margin-top: auto; }
+  .btn-row { display: flex; }
+  .btn-row > * + * { margin-left: 8px; }
   .btn-row .btn { flex: 1; }
   .btn-quiet {
     align-self: flex-start;
@@ -103,22 +106,29 @@
   }
 
   /* ---------- Cards and history ---------- */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .grid { display: flex; flex-wrap: wrap; margin: -7px; }
+  .grid > * { flex: 0 0 calc(33.33% - 14px); min-width: 220px; margin: 7px; }
+  @supports (display: grid) {
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-gap: 14px; margin: 0; }
+    .grid > * { min-width: 0; margin: 0; }
+  }
   .card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
     padding: 16px;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--card);
     box-shadow: var(--shadow);
   }
-  .card-top { display: flex; align-items: center; gap: 12px; }
-  .card h3 { margin: 0; font-size: .98rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .card > * + * { margin-top: 10px; }
+  .card > .btn-row { margin-top: auto; padding-top: 10px; }
+  .card-top { display: flex; align-items: center; }
+  .card-top .icon-wrap { margin-right: 12px; }
+  .card h3 { margin: 0; font-size: .98rem; font-weight: 600; line-height: 1.25; word-break: break-word; }
   .card-meta { margin: 1px 0 0; color: var(--text-muted); font-size: .82rem; }
   .card-last {
-    margin: 0;
+    margin-bottom: 0;
     padding: 5px 8px;
     border-radius: 6px;
     background: var(--accent-soft);
@@ -136,26 +146,36 @@
     background: var(--accent-soft);
     color: var(--accent-dark);
   }
-  .history { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .history { margin: 0; padding: 0; list-style: none; }
   .history li {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 2px 12px;
     padding: 10px 14px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--card);
     font-size: .85rem;
   }
-  .history strong { font-weight: 600; overflow-wrap: anywhere; }
+  .history li + li { margin-top: 6px; }
+  .history strong { margin-right: 12px; font-weight: 600; word-break: break-word; }
   .history span { color: var(--text-muted); }
 
   /* ---------- Dialogs and forms ---------- */
   dialog {
+    display: block;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     width: calc(100% - 32px);
     max-width: 400px;
+    height: -webkit-fit-content;
+    height: fit-content;
+    max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
+    margin: auto;
     padding: 22px;
     border: 0;
     border-radius: 16px;
@@ -164,9 +184,13 @@
     box-shadow: 0 10px 40px rgba(0, 0, 0, .15);
     overflow-y: auto;
   }
-  dialog:focus-visible { outline: 0; } /* focus starts on the dialog, so no keyboard pops up */
+  dialog:focus { outline: 0; } /* focus starts on the dialog, so no keyboard pops up */
+  dialog:not([open]) { display: none; }
+  /* Only used when the browser has no dialogs of its own. */
+  .no-dialog dialog { z-index: 1; box-shadow: 0 0 0 100vmax rgba(30, 28, 25, .35); }
+  .no-dialog.dialog-open main { pointer-events: none; }
   dialog::backdrop { background: rgba(30, 28, 25, .35); }
-  dialog h2 { margin: 0 0 4px; font-size: 1.15rem; overflow-wrap: anywhere; }
+  dialog h2 { margin: 0 0 4px; font-size: 1.15rem; word-break: break-word; }
   .dialog-wide { max-width: 500px; }
   .sub { margin: 0 0 18px; color: var(--text-muted); font-size: .85rem; }
   .field { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
@@ -188,16 +212,20 @@
     color: var(--text);
     font: inherit; /* 16px, so phones do not zoom in on focus */
   }
-  .two-col { display: flex; align-items: flex-end; gap: 10px; }
+  .two-col { display: flex; align-items: flex-end; }
+  .two-col > * + * { margin-left: 10px; }
   .two-col .field { flex: 1; }
   .form-error { margin: 0 0 12px; color: var(--danger); font-size: .88rem; font-weight: 600; }
   .form-error:empty { display: none; }
 
   /* A choice is a radio button drawn as a tile. */
-  .choices { display: flex; gap: 8px; }
-  .choices-icons { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .choices { display: flex; }
   .choice { position: relative; flex: 1; cursor: pointer; }
-  .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .choice + .choice { margin-left: 8px; }
+  .choices-icons { flex-wrap: wrap; margin-bottom: -8px; }
+  .choices-icons .choice { flex: none; width: calc(20% - 6.4px); margin: 0 8px 8px 0; }
+  .choices-icons .choice:nth-child(5n) { margin-right: 0; }
+  .choice input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .choice span {
     display: flex;
     align-items: center;
@@ -217,9 +245,6 @@
 
   /* ---------- Training builder ---------- */
   .items {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
     max-height: 190px;
     margin: 0 0 12px;
     padding: 0;
@@ -230,18 +255,18 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
     padding: 2px 2px 2px 10px;
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--bg);
     font-size: .82rem;
   }
-  .items strong { font-weight: 600; }
+  .items li + li { margin-top: 6px; }
   .items span { color: var(--text-muted); }
-  .items strong { color: var(--text); }
+  .items strong { color: var(--text); font-weight: 600; }
   .items button {
     flex: none;
+    margin-left: 8px;
     width: 36px;
     height: 36px;
     border: 0;
@@ -272,7 +297,7 @@
   .player-time { margin: 0 0 6px; font-size: 4.5rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .player-time.is-rest { color: var(--accent); }
   .player-progress { margin: 0 0 20px; color: var(--text-muted); font-size: .82rem; }
-  #playerDialog .btn { min-height: 46px; padding-inline: 6px; }
+  #playerDialog .btn { min-height: 46px; padding-right: 6px; padding-left: 6px; }
 
   .toast {
     position: fixed;
@@ -457,14 +482,12 @@
 </dialog>
 
 <dialog id="confirmDialog" aria-labelledby="confirmText">
-  <form method="dialog">
-    <h2 id="confirmText"></h2>
-    <p class="sub"></p>
-    <div class="btn-row">
-      <button class="btn" value="">Cancel</button>
-      <button class="btn btn-danger" id="confirmYes" value="yes"></button>
-    </div>
-  </form>
+  <h2 id="confirmText"></h2>
+  <p class="sub"></p>
+  <div class="btn-row">
+    <button class="btn" data-close>Cancel</button>
+    <button class="btn btn-danger" id="confirmYes"></button>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
@@ -472,9 +495,22 @@
 <script>
 'use strict';
 
+/* Must also work in Chromium 56, the browser on 2018 Samsung TVs. One piece of
+   newer syntax there stops the whole script and leaves the page empty, so do
+   not use ?. or ?? or ??=, {...object}, catch without (e), or newer DOM
+   methods such as replaceChildren. */
+
 /* ==================== Helpers ==================== */
 
 const $ = id => document.getElementById(id);
+
+/* Replaces everything inside node. */
+function fill(node, ...children) {
+  node.textContent = '';
+  node.append(...children);
+}
+
+const copy = value => JSON.parse(JSON.stringify(value));
 
 /* Creates an element. Text is always inserted as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -538,16 +574,16 @@ function readList(key) {
   let raw = null;
   try {
     raw = localStorage.getItem(key);
-  } catch {
+  } catch (e) {
     storageFailed();
   }
   if (raw === null) return null;
   try {
     const list = JSON.parse(raw);
     if (Array.isArray(list)) return list;
-  } catch { /* handled below */ }
+  } catch (e) { /* handled below */ }
   // Unreadable: keep a copy, because the next save overwrites this key.
-  try { localStorage.setItem(key + '_unreadable', raw); } catch { storageFailed(); }
+  try { localStorage.setItem(key + '_unreadable', raw); } catch (e) { storageFailed(); }
   return null;
 }
 
@@ -557,17 +593,18 @@ const state = { exercises: [], logs: [], trainings: [] };
 function save(name) {
   try {
     localStorage.setItem(KEYS[name], JSON.stringify(state[name]));
-  } catch {
+  } catch (e) {
     storageFailed();
   }
 }
 
 function load() {
-  state.logs = readList(KEYS.logs) ?? [];
-  state.trainings = readList(KEYS.trainings) ?? [];
+  state.logs = readList(KEYS.logs) || [];
+  state.trainings = readList(KEYS.trainings) || [];
+  // One damaged training must not keep the others from showing.
+  state.trainings.forEach(training => { training.items = training.items || []; });
   const stored = readList(KEYS.exercises);
-  state.exercises = stored
-    ?? [...DEFAULT_EXERCISES.map(ex => ({ ...ex })), ...(readList(KEYS.legacyCustom) ?? [])];
+  state.exercises = stored || copy(DEFAULT_EXERCISES).concat(readList(KEYS.legacyCustom) || []);
   if (!stored) save('exercises');
 }
 
@@ -586,7 +623,7 @@ function addLog({ exerciseId, exerciseName, rounds, level, value, unit }) {
 
 function renderExercises() {
   const lastLog = new Map(state.logs.map(log => [log.exerciseId, log]));
-  $('exerciseGrid').replaceChildren(...state.exercises.map(ex => {
+  fill($('exerciseGrid'), ...state.exercises.map(ex => {
     const last = lastLog.get(ex.id);
     const card = el('article', { className: 'card' },
       el('div', { className: 'card-top' },
@@ -608,7 +645,7 @@ function renderExercises() {
   }));
 }
 
-const restOf = training => training.rest ?? DEFAULT_REST;
+const restOf = training => (training.rest === undefined ? DEFAULT_REST : training.rest);
 
 function trainingSeconds(training) {
   const work = training.items.reduce((sum, item) => sum + item.duration, 0);
@@ -617,10 +654,10 @@ function trainingSeconds(training) {
 
 function renderTrainings() {
   if (!state.trainings.length) {
-    $('trainingGrid').replaceChildren(el('p', { className: 'empty' }, 'No trainings saved yet.'));
+    fill($('trainingGrid'), el('p', { className: 'empty' }, 'No trainings saved yet.'));
     return;
   }
-  $('trainingGrid').replaceChildren(...state.trainings.map(training =>
+  fill($('trainingGrid'), ...state.trainings.map(training =>
     el('article', { className: 'card' },
       el('div', {},
         el('h3', {}, training.name),
@@ -635,10 +672,10 @@ function renderTrainings() {
 function renderHistory() {
   const recent = state.logs.slice(-12).reverse();
   if (!recent.length) {
-    $('history').replaceChildren(el('li', {}, el('span', {}, 'No sessions logged yet.')));
+    fill($('history'), el('li', {}, el('span', {}, 'No sessions logged yet.')));
     return;
   }
-  $('history').replaceChildren(...recent.map(log => {
+  fill($('history'), ...recent.map(log => {
     const when = new Date(log.timestamp);
     const day = when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const time = when.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -664,9 +701,39 @@ function toast(message) {
 
 /* ==================== Dialog helpers ==================== */
 
+/* Stands in for the browser's own dialogs where those do not exist. */
+function addDialogSupport() {
+  const root = document.documentElement;
+  const dialogs = [...document.querySelectorAll('dialog')];
+  const openDialogs = () => dialogs.filter(dialog => dialog.hasAttribute('open'));
+  root.classList.add('no-dialog');
+  dialogs.forEach(dialog => {
+    dialog.showModal = () => {
+      dialog.setAttribute('open', '');
+      root.classList.add('dialog-open');
+      const first = dialog.querySelector('button:not([hidden])');
+      if (first) first.focus();
+    };
+    dialog.close = () => {
+      if (!dialog.hasAttribute('open')) return;
+      dialog.removeAttribute('open');
+      root.classList.toggle('dialog-open', openDialogs().length > 0);
+      setTimeout(() => dialog.dispatchEvent(new Event('close')));
+    };
+    // Browsers without dialogs do not know the onclose property either.
+    dialog.addEventListener('close', () => { if (dialog.onclose) dialog.onclose(); });
+  });
+  document.addEventListener('keydown', event => {
+    const top = openDialogs().pop();
+    if (event.key !== 'Escape' || !top) return;
+    if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
+  });
+}
+if (!window.HTMLDialogElement) addDialogSupport();
+
 /* Fills a container with radio tiles: options are { value, label, name }. */
 function setChoices(container, name, options, selected) {
-  container.replaceChildren(...options.map(option => {
+  fill(container, ...options.map(option => {
     const input = el('input', { type: 'radio', name, value: option.value });
     input.checked = option.value === selected;
     if (option.name) input.setAttribute('aria-label', option.name);
@@ -709,10 +776,11 @@ function askConfirm(question, action) {
   const dialog = $('confirmDialog');
   $('confirmText').textContent = question;
   $('confirmYes').textContent = action;
-  dialog.returnValue = '';
   dialog.showModal();
   return new Promise(resolve => {
-    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+    let confirmed = false;
+    $('confirmYes').onclick = () => { confirmed = true; dialog.close(); };
+    dialog.onclose = () => resolve(confirmed);
   });
 }
 
@@ -751,21 +819,21 @@ const ICON_CHOICES = {
 let editingExerciseId = null;
 
 function openExercise(ex) {
-  editingExerciseId = ex?.id ?? null;
+  editingExerciseId = ex ? ex.id : null;
   $('exerciseTitle').textContent = ex ? 'Change exercise' : 'Add exercise';
   $('exerciseSubmit').textContent = ex ? 'Save changes' : 'Add';
-  $('exerciseName').value = ex?.name ?? '';
-  $('exerciseLow').value = ex?.low ?? '';
-  $('exerciseHigh').value = ex?.high ?? '';
+  $('exerciseName').value = ex ? ex.name : '';
+  $('exerciseLow').value = ex ? ex.low : '';
+  $('exerciseHigh').value = ex ? ex.high : '';
   setChoices($('exerciseUnit'), 'unit',
-    [{ value: 'secs', label: 'seconds' }, { value: 'reps', label: 'times' }], ex?.unit ?? 'reps');
+    [{ value: 'secs', label: 'seconds' }, { value: 'reps', label: 'times' }], ex ? ex.unit : 'reps');
 
   // Built-in exercises have icons outside the standard set, so offer theirs too.
   const icons = Object.keys(ICON_CHOICES);
   if (ex && !icons.includes(ex.icon)) icons.unshift(ex.icon);
   setChoices($('exerciseIcon'), 'icon',
-    icons.map(key => ({ value: key, label: icon(key), name: ICON_CHOICES[key] ?? 'Current icon' })),
-    ex?.icon ?? icons[0]);
+    icons.map(key => ({ value: key, label: icon(key), name: ICON_CHOICES[key] || 'Current icon' })),
+    ex ? ex.icon : icons[0]);
   openForm($('exerciseDialog'));
 }
 
@@ -780,7 +848,7 @@ onSubmit($('exerciseDialog'), data => {
   const values = { name, unit: data.get('unit'), low, high, icon: data.get('icon') };
   const existing = state.exercises.find(ex => ex.id === editingExerciseId);
   if (existing) Object.assign(existing, values);
-  else state.exercises.push({ id: 'custom-' + Date.now(), ...values, builtin: false });
+  else state.exercises.push(Object.assign({ id: 'custom-' + Date.now() }, values, { builtin: false }));
   save('exercises');
   renderExercises();
   toast((existing ? 'Updated: ' : 'Added: ') + name);
@@ -815,10 +883,10 @@ function showItemLevels() {
 
 function renderDraftItems() {
   if (!draftItems.length) {
-    $('trainingItems').replaceChildren(el('p', { className: 'empty' }, 'No exercises added yet.'));
+    fill($('trainingItems'), el('p', { className: 'empty' }, 'No exercises added yet.'));
     return;
   }
-  $('trainingItems').replaceChildren(...draftItems.map((item, index) => {
+  fill($('trainingItems'), ...draftItems.map((item, index) => {
     const remove = button('✕', '', () => {
       draftItems.splice(index, 1);
       renderDraftItems();
@@ -837,13 +905,13 @@ function openTraining(training) {
     toast('Add an exercise first');
     return;
   }
-  editingTrainingId = training?.id ?? null;
-  draftItems = (training?.items ?? []).map(item => ({ ...item }));
+  editingTrainingId = training ? training.id : null;
+  draftItems = training ? copy(training.items) : [];
   $('trainingTitle').textContent = training ? 'Edit training' : 'New training';
   $('trainingSubmit').textContent = training ? 'Save changes' : 'Save training';
-  $('trainingName').value = training?.name ?? '';
+  $('trainingName').value = training ? training.name : '';
   $('trainingRest').value = training ? restOf(training) : DEFAULT_REST;
-  $('itemExercise').replaceChildren(...state.exercises.map(ex => el('option', { value: ex.id }, ex.name)));
+  fill($('itemExercise'), ...state.exercises.map(ex => el('option', { value: ex.id }, ex.name)));
   showItemLevels();
   renderDraftItems();
   openForm($('trainingDialog'));
@@ -866,7 +934,7 @@ $('addItem').addEventListener('click', () => {
     level, levelValue: ex[level], duration,
   });
   renderDraftItems();
-  $('trainingItems').lastElementChild.scrollIntoView({ block: 'nearest' });
+  $('trainingItems').scrollTop = $('trainingItems').scrollHeight;
 });
 
 onSubmit($('trainingDialog'), data => {
@@ -879,7 +947,7 @@ onSubmit($('trainingDialog'), data => {
   const values = { name, rest, items: draftItems };
   const existing = state.trainings.find(training => training.id === editingTrainingId);
   if (existing) Object.assign(existing, values);
-  else state.trainings.push({ id: 'training-' + Date.now(), ...values });
+  else state.trainings.push(Object.assign({ id: 'training-' + Date.now() }, values));
   save('trainings');
   renderTrainings();
   toast((existing ? 'Training updated: ' : 'Training saved: ') + name);
@@ -902,7 +970,7 @@ let audio = null;
 function unlockAudio() {
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) return;
-  audio ??= new Context();
+  if (!audio) audio = new Context();
   if (audio.state !== 'running') audio.resume().catch(() => {});
 }
 
@@ -927,15 +995,16 @@ const screenLock = {
   lock: null,
   async on() {
     this.wanted = true;
+    if (!navigator.wakeLock) return;
     try {
-      const lock = await navigator.wakeLock?.request('screen');
+      const lock = await navigator.wakeLock.request('screen');
       if (this.wanted) this.lock = lock;
-      else lock?.release();
-    } catch { /* not allowed, for example on low battery */ }
+      else lock.release();
+    } catch (e) { /* not allowed, for example on low battery */ }
   },
   off() {
     this.wanted = false;
-    this.lock?.release();
+    if (this.lock) this.lock.release();
     this.lock = null;
   },
 };
@@ -946,14 +1015,14 @@ const screenLock = {
 
 let player = null; // { training, index, phase, endsAt, pausedMs, timer }
 
-const remainingMs = () => player.pausedMs ?? player.endsAt - Date.now();
+const remainingMs = () => (player.pausedMs === null ? player.endsAt - Date.now() : player.pausedMs);
 
 function startTraining(training) {
   if (!training.items.length) return;
   unlockAudio();
   screenLock.on();
   // Work on a copy, so nothing can change the training while it runs.
-  player = { training: structuredClone(training), index: 0, phase: 'work', endsAt: 0, pausedMs: null };
+  player = { training: copy(training), index: 0, phase: 'work', endsAt: 0, pausedMs: null };
   player.timer = setInterval(tick, 200);
   beginPhase('work', 0);
   $('playerDialog').showModal();
@@ -1039,7 +1108,7 @@ function renderPlayer() {
   }[phase]();
 
   $('playerPhase').textContent = view[0];
-  $('playerIcon').replaceChildren(icon(view[1]));
+  fill($('playerIcon'), icon(view[1]));
   $('playerName').textContent = view[2];
   $('playerTarget').textContent = view[3];
   $('playerProgress').textContent = phase === 'done'
